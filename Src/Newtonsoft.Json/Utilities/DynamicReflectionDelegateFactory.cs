@@ -402,7 +402,12 @@ namespace Newtonsoft.Json.Utilities
 
         internal static void GenerateCreateSetPropertyIL(PropertyInfo propertyInfo, ILGenerator generator)
         {
-            MethodInfo setMethod = propertyInfo.GetSetMethod(true)!;
+            MethodInfo? setMethod = propertyInfo.GetSetMethod(true);
+            if (setMethod == null)
+            {
+                throw new ArgumentException("Property '{0}' on '{1}' does not have a setter.".FormatWith(CultureInfo.InvariantCulture, propertyInfo.Name, propertyInfo.DeclaringType), nameof(propertyInfo));
+            }
+
             if (!setMethod.IsStatic)
             {
                 generator.PushInstance(propertyInfo.DeclaringType!);
