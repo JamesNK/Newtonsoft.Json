@@ -699,7 +699,14 @@ namespace Newtonsoft.Json
             // Preserve custom JsonReader overrides of ReadAsDouble; JsonTextReader
             // overrides this method and parses the token text directly.
             double? value = ReadAsDouble();
-            return value.HasValue ? (float)value.Value : null;
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            float single = (float)value.Value;
+            SetToken(JsonToken.Float, single, false);
+            return single;
         }
 
         internal float? ReadFloatString(string? s)
@@ -712,6 +719,13 @@ namespace Newtonsoft.Json
 
             if (float.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, Culture, out float f))
             {
+                SetToken(JsonToken.Float, f, false);
+                return f;
+            }
+
+            if (double.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, Culture, out double overflow))
+            {
+                f = (float)overflow;
                 SetToken(JsonToken.Float, f, false);
                 return f;
             }

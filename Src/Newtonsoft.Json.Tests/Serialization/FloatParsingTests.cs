@@ -28,6 +28,12 @@ namespace Newtonsoft.Json.Tests.Serialization
 #endif
 #endif
 
+        [Fact]
+        public void DeserializeQuotedFloatOverflow()
+        {
+            Assert.Equal(float.PositiveInfinity, JsonConvert.DeserializeObject<float>("\"1e39\""));
+        }
+
         [Theory]
         [InlineData("1.000000059604644775390625000000001")]
         [InlineData("7.038531e-26")]
