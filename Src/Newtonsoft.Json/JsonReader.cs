@@ -712,7 +712,20 @@ namespace Newtonsoft.Json
                         return f;
                     }
 
-                    f = Convert.ToSingle(v, CultureInfo.InvariantCulture);
+#if HAVE_HALF
+                    v = ConvertUtils.NormalizeModernNumber(v)!;
+#endif
+#if HAVE_BIG_INTEGER
+                    if (v is BigInteger integer)
+                    {
+                        f = (float)integer;
+                    }
+                    else
+#endif
+                    {
+                        f = Convert.ToSingle(v, CultureInfo.InvariantCulture);
+                    }
+
                     SetToken(JsonToken.Float, f, false);
                     return f;
                 case JsonToken.String:
