@@ -83,7 +83,7 @@ namespace Newtonsoft.Json.Serialization
 #if HAVE_DATE_TIME_OFFSET
             [typeof(DateTimeOffset)] = ReadType.ReadAsDateTimeOffset,
 #endif
-            [typeof(float)] = ReadType.ReadAsDouble,
+            [typeof(float)] = ReadType.ReadAsFloat,
             [typeof(double)] = ReadType.ReadAsDouble,
             [typeof(long)] = ReadType.ReadAsInt64
         };

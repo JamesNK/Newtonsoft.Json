@@ -132,6 +132,8 @@ namespace Newtonsoft.Json.Utilities
             return BitConverter.DoubleToInt64Bits(value) == NegativeZeroBits;
         }
 
+        internal static object Get(float value) => value;
+
         internal static object Get(double value)
         {
             if (value == 0.0d)

@@ -691,6 +691,50 @@ namespace Newtonsoft.Json
         }
 
         /// <summary>
+        /// Reads the next JSON token from the source as a <see cref="Nullable{T}"/> of <see cref="Single"/>.
+        /// </summary>
+        /// <returns>A <see cref="Nullable{T}"/> of <see cref="Single"/>. This method will return <c>null</c> at the end of an array.</returns>
+        public virtual float? ReadAsSingle()
+        {
+            // Preserve custom JsonReader overrides of ReadAsDouble; JsonTextReader
+            // overrides this method and parses the token text directly.
+            double? value = ReadAsDouble();
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            float single = (float)value.Value;
+            SetToken(JsonToken.Float, single, false);
+            return single;
+        }
+
+        internal float? ReadFloatString(string? s)
+        {
+            if (StringUtils.IsNullOrEmpty(s))
+            {
+                SetToken(JsonToken.Null, null, false);
+                return null;
+            }
+
+            if (float.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, Culture, out float f))
+            {
+                SetToken(JsonToken.Float, f, false);
+                return f;
+            }
+
+            if (double.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, Culture, out double overflow))
+            {
+                f = (float)overflow;
+                SetToken(JsonToken.Float, f, false);
+                return f;
+            }
+
+            SetToken(JsonToken.String, s, false);
+            throw JsonReaderException.Create(this, "Could not convert string to float: {0}.".FormatWith(CultureInfo.InvariantCulture, s));
+        }
+
+        /// <summary>
         /// Reads the next JSON token from the source as a <see cref="Nullable{T}"/> of <see cref="Boolean"/>.
         /// </summary>
         /// <returns>A <see cref="Nullable{T}"/> of <see cref="Boolean"/>. This method will return <c>null</c> at the end of an array.</returns>
@@ -1230,6 +1274,9 @@ namespace Newtonsoft.Json
                     break;
                 case ReadType.ReadAsDouble:
                     ReadAsDouble();
+                    break;
+                case ReadType.ReadAsFloat:
+                    ReadAsSingle();
                     break;
                 case ReadType.ReadAsBytes:
                     ReadAsBytes();
