@@ -691,6 +691,56 @@ namespace Newtonsoft.Json
         }
 
         /// <summary>
+        /// Reads the next JSON token from the source as a <see cref="Nullable{T}"/> of <see cref="Single"/>.
+        /// </summary>
+        /// <returns>A <see cref="Nullable{T}"/> of <see cref="Single"/>. This method will return <c>null</c> at the end of an array.</returns>
+        public virtual float? ReadAsSingle()
+        {
+            JsonToken t = GetContentToken();
+
+            switch (t)
+            {
+                case JsonToken.None:
+                case JsonToken.Null:
+                case JsonToken.EndArray:
+                    return null;
+                case JsonToken.Integer:
+                case JsonToken.Float:
+                    object v = Value!;
+                    if (v is float f)
+                    {
+                        return f;
+                    }
+
+                    f = Convert.ToSingle(v, CultureInfo.InvariantCulture);
+                    SetToken(JsonToken.Float, f, false);
+                    return f;
+                case JsonToken.String:
+                    return ReadFloatString((string?)Value);
+            }
+
+            throw JsonReaderException.Create(this, "Error reading float. Unexpected token: {0}.".FormatWith(CultureInfo.InvariantCulture, t));
+        }
+
+        internal float? ReadFloatString(string? s)
+        {
+            if (StringUtils.IsNullOrEmpty(s))
+            {
+                SetToken(JsonToken.Null, null, false);
+                return null;
+            }
+
+            if (float.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, Culture, out float f))
+            {
+                SetToken(JsonToken.Float, f, false);
+                return f;
+            }
+
+            SetToken(JsonToken.String, s, false);
+            throw JsonReaderException.Create(this, "Could not convert string to float: {0}.".FormatWith(CultureInfo.InvariantCulture, s));
+        }
+
+        /// <summary>
         /// Reads the next JSON token from the source as a <see cref="Nullable{T}"/> of <see cref="Boolean"/>.
         /// </summary>
         /// <returns>A <see cref="Nullable{T}"/> of <see cref="Boolean"/>. This method will return <c>null</c> at the end of an array.</returns>
@@ -1230,6 +1280,9 @@ namespace Newtonsoft.Json
                     break;
                 case ReadType.ReadAsDouble:
                     ReadAsDouble();
+                    break;
+                case ReadType.ReadAsFloat:
+                    ReadAsSingle();
                     break;
                 case ReadType.ReadAsBytes:
                     ReadAsBytes();
