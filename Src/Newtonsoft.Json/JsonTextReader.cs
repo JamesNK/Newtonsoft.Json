@@ -1069,6 +1069,21 @@ namespace Newtonsoft.Json
         /// <returns>A <see cref="Nullable{T}"/> of <see cref="Single"/>. This method will return <c>null</c> at the end of an array.</returns>
         public override float? ReadAsSingle()
         {
+            if (GetType() != typeof(JsonTextReader))
+            {
+                // Preserve existing ReadAsDouble overrides in subclasses. Direct
+                // single-precision parsing is available by overriding this method.
+                double? value = ReadAsDouble();
+                if (!value.HasValue)
+                {
+                    return null;
+                }
+
+                float single = (float)value.Value;
+                SetToken(JsonToken.Float, single, false);
+                return single;
+            }
+
             return (float?)ReadNumberValue(ReadType.ReadAsFloat);
         }
 
