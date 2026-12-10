@@ -696,43 +696,10 @@ namespace Newtonsoft.Json
         /// <returns>A <see cref="Nullable{T}"/> of <see cref="Single"/>. This method will return <c>null</c> at the end of an array.</returns>
         public virtual float? ReadAsSingle()
         {
-            JsonToken t = GetContentToken();
-
-            switch (t)
-            {
-                case JsonToken.None:
-                case JsonToken.Null:
-                case JsonToken.EndArray:
-                    return null;
-                case JsonToken.Integer:
-                case JsonToken.Float:
-                    object v = Value!;
-                    if (v is float f)
-                    {
-                        return f;
-                    }
-
-#if HAVE_HALF
-                    v = ConvertUtils.NormalizeModernNumber(v)!;
-#endif
-#if HAVE_BIG_INTEGER
-                    if (v is BigInteger integer)
-                    {
-                        f = (float)integer;
-                    }
-                    else
-#endif
-                    {
-                        f = Convert.ToSingle(v, CultureInfo.InvariantCulture);
-                    }
-
-                    SetToken(JsonToken.Float, f, false);
-                    return f;
-                case JsonToken.String:
-                    return ReadFloatString((string?)Value);
-            }
-
-            throw JsonReaderException.Create(this, "Error reading float. Unexpected token: {0}.".FormatWith(CultureInfo.InvariantCulture, t));
+            // Preserve custom JsonReader overrides of ReadAsDouble; JsonTextReader
+            // overrides this method and parses the token text directly.
+            double? value = ReadAsDouble();
+            return value.HasValue ? (float)value.Value : null;
         }
 
         internal float? ReadFloatString(string? s)

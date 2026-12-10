@@ -2191,6 +2191,12 @@ namespace Newtonsoft.Json
                             {
                                 numberValue = BoxedPrimitives.Get(value);
                             }
+                            else if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double overflow))
+                            {
+                                // .NET Framework rejects float overflow; preserve the
+                                // previous double-path result (for example, 1e39 -> Infinity).
+                                numberValue = BoxedPrimitives.Get((float)overflow);
+                            }
                             else
                             {
                                 throw ThrowReaderError("Input string '{0}' is not a valid float.".FormatWith(CultureInfo.InvariantCulture, _stringReference.ToString()));

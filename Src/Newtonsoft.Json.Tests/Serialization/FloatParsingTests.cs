@@ -1,3 +1,4 @@
+#if NET8_0_OR_GREATER
 using System;
 using System.Globalization;
 using System.Numerics;
@@ -17,6 +18,7 @@ namespace Newtonsoft.Json.Tests.Serialization
             Assert.Equal(42f, JsonSerializer.CreateDefault().Deserialize<float>(reader));
         }
 
+#if HAVE_HALF
         [Fact]
         public void JTokenReaderHalfToFloat()
         {
@@ -24,10 +26,12 @@ namespace Newtonsoft.Json.Tests.Serialization
             Assert.Equal(1.5f, JsonSerializer.CreateDefault().Deserialize<float>(reader));
         }
 #endif
+#endif
 
         [Theory]
         [InlineData("1.000000059604644775390625000000001")]
         [InlineData("7.038531e-26")]
+        [InlineData("1e39")]
         public void DeserializeFloatParsesSinglePrecisionDirectly(string input)
         {
             float expected = float.Parse(input, CultureInfo.InvariantCulture);
@@ -37,3 +41,4 @@ namespace Newtonsoft.Json.Tests.Serialization
         }
     }
 }
+#endif
