@@ -2580,6 +2580,10 @@ namespace Newtonsoft.Json
                         }
                         break;
                     case ReadType.ReadAsFloat:
+                        if (_floatParseHandling == FloatParseHandling.Decimal)
+                        {
+                            break;
+                        }
                         SetToken(JsonToken.Float, float.NegativeInfinity);
                         return float.NegativeInfinity;
                     case ReadType.ReadAsString:
@@ -2612,6 +2616,10 @@ namespace Newtonsoft.Json
                         }
                         break;
                     case ReadType.ReadAsFloat:
+                        if (_floatParseHandling == FloatParseHandling.Decimal)
+                        {
+                            break;
+                        }
                         SetToken(JsonToken.Float, float.PositiveInfinity);
                         return float.PositiveInfinity;
                     case ReadType.ReadAsString:
@@ -2645,6 +2653,10 @@ namespace Newtonsoft.Json
                         }
                         break;
                     case ReadType.ReadAsFloat:
+                        if (_floatParseHandling == FloatParseHandling.Decimal)
+                        {
+                            break;
+                        }
                         SetToken(JsonToken.Float, float.NaN);
                         return float.NaN;
                     case ReadType.ReadAsString:

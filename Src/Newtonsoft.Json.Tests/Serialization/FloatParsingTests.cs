@@ -29,6 +29,13 @@ namespace Newtonsoft.Json.Tests.Serialization
 #endif
 
         [Fact]
+        public void DecimalFloatParseHandlingRejectsNonFinite()
+        {
+            var settings = new JsonSerializerSettings { FloatParseHandling = FloatParseHandling.Decimal };
+            Assert.Throws<JsonReaderException>(() => JsonConvert.DeserializeObject<float>("NaN", settings));
+        }
+
+        [Fact]
         public void DeserializeQuotedFloatOverflow()
         {
             Assert.Equal(float.PositiveInfinity, JsonConvert.DeserializeObject<float>("\"1e39\""));
