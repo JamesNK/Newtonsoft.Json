@@ -48,6 +48,7 @@ namespace Newtonsoft.Json
         ReadAsDateTimeOffset,
 #endif
         ReadAsDouble,
+        ReadAsSingle,
         ReadAsBoolean
     }
 
@@ -1026,6 +1027,8 @@ namespace Newtonsoft.Json
                     return ReadDecimalString(_stringReference.ToString());
                 case ReadType.ReadAsDouble:
                     return ReadDoubleString(_stringReference.ToString());
+                case ReadType.ReadAsSingle:
+                    return ReadSingleString(_stringReference.ToString());
                 default:
                     throw new ArgumentOutOfRangeException(nameof(readType));
             }
@@ -1058,6 +1061,11 @@ namespace Newtonsoft.Json
         public override double? ReadAsDouble()
         {
             return (double?)ReadNumberValue(ReadType.ReadAsDouble);
+        }
+
+        internal override float? ReadAsSingle()
+        {
+            return (float?)ReadNumberValue(ReadType.ReadAsSingle);
         }
 
         private void HandleNull()
@@ -2151,6 +2159,51 @@ namespace Newtonsoft.Json
                         numberType = JsonToken.Float;
                     }
                     break;
+                case ReadType.ReadAsSingle:
+                    {
+                        if (singleDigit)
+                        {
+                            // digit char values start at 48
+                            numberValue = (float)(firstChar - 48);
+                        }
+                        else if (nonBase10)
+                        {
+                            string number = _stringReference.ToString();
+
+                            try
+                            {
+                                // float.Parse doesn't support parsing hexadecimal values
+                                long integer = number.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToInt64(number, 16) : Convert.ToInt64(number, 8);
+
+                                numberValue = Convert.ToSingle(integer);
+                            }
+                            catch (Exception ex)
+                            {
+                                throw ThrowReaderError("Input string '{0}' is not a valid single.".FormatWith(CultureInfo.InvariantCulture, number), ex);
+                            }
+                        }
+                        else
+                        {
+                            string number = _stringReference.ToString();
+
+                            if (float.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
+                            {
+                                numberValue = value;
+                            }
+                            else if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double doubleValue))
+                            {
+                                // Frameworks that fail to parse floating-point overflow instead of returning infinity
+                                numberValue = (float)doubleValue;
+                            }
+                            else
+                            {
+                                throw ThrowReaderError("Input string '{0}' is not a valid single.".FormatWith(CultureInfo.InvariantCulture, _stringReference.ToString()));
+                            }
+                        }
+
+                        numberType = JsonToken.Float;
+                    }
+                    break;
                 case ReadType.Read:
                 case ReadType.ReadAsInt64:
                     {
@@ -2524,6 +2577,13 @@ namespace Newtonsoft.Json
                             return double.NegativeInfinity;
                         }
                         break;
+                    case ReadType.ReadAsSingle:
+                        if (_floatParseHandling == FloatParseHandling.Double)
+                        {
+                            SetToken(JsonToken.Float, float.NegativeInfinity);
+                            return float.NegativeInfinity;
+                        }
+                        break;
                     case ReadType.ReadAsString:
                         SetToken(JsonToken.String, JsonConvert.NegativeInfinity);
                         return JsonConvert.NegativeInfinity;
@@ -2551,6 +2611,13 @@ namespace Newtonsoft.Json
                         {
                             SetToken(JsonToken.Float, BoxedPrimitives.DoublePositiveInfinity);
                             return double.PositiveInfinity;
+                        }
+                        break;
+                    case ReadType.ReadAsSingle:
+                        if (_floatParseHandling == FloatParseHandling.Double)
+                        {
+                            SetToken(JsonToken.Float, float.PositiveInfinity);
+                            return float.PositiveInfinity;
                         }
                         break;
                     case ReadType.ReadAsString:
@@ -2581,6 +2648,13 @@ namespace Newtonsoft.Json
                         {
                             SetToken(JsonToken.Float, BoxedPrimitives.DoubleNaN);
                             return double.NaN;
+                        }
+                        break;
+                    case ReadType.ReadAsSingle:
+                        if (_floatParseHandling == FloatParseHandling.Double)
+                        {
+                            SetToken(JsonToken.Float, float.NaN);
+                            return float.NaN;
                         }
                         break;
                     case ReadType.ReadAsString:
