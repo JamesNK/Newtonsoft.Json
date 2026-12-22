@@ -130,7 +130,14 @@ namespace Newtonsoft.Json.Converters
                 // current token is already at base64 string
                 // unable to call ReadAsBytes so do it the old fashion way
                 string encodedData = reader.Value!.ToString()!;
-                data = Convert.FromBase64String(encodedData);
+                try
+                {
+                    data = Convert.FromBase64String(encodedData);
+                }
+                catch (FormatException ex)
+                {
+                    throw JsonSerializationException.Create(reader, "Error reading binary. Invalid base64 string.", ex);
+                }
             }
             else
             {
@@ -170,7 +177,14 @@ namespace Newtonsoft.Json.Converters
                 switch (reader.TokenType)
                 {
                     case JsonToken.Integer:
-                        byteList.Add(Convert.ToByte(reader.Value, CultureInfo.InvariantCulture));
+                        try
+                        {
+                            byteList.Add(Convert.ToByte(reader.Value, CultureInfo.InvariantCulture));
+                        }
+                        catch (Exception ex) when (ex is OverflowException || ex is FormatException)
+                        {
+                            throw JsonSerializationException.Create(reader, "Error reading binary. Array element value is outside the valid byte range (0-255).", ex);
+                        }
                         break;
                     case JsonToken.EndArray:
                         return byteList.ToArray();

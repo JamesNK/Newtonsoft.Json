@@ -161,6 +161,26 @@ namespace Newtonsoft.Json.Tests.Converters
             Assert.AreEqual(new SqlBinary(TestData), sqlBinaryClass.NullableSqlBinary1);
             Assert.AreEqual(null, sqlBinaryClass.NullableSqlBinary2);
         }
+
+        [Test]
+        public void DeserializeSqlBinaryInvalidBase64()
+        {
+            ExceptionAssert.Throws<JsonSerializationException>(() =>
+                JsonConvert.DeserializeObject<SqlBinaryClass>(@"{""SqlBinary"":""!!!""}", new BinaryConverter()),
+                "Error reading binary. Invalid base64 string. Path 'SqlBinary', line 1, position 18.");
+        }
+
+        [Test]
+        public void DeserializeSqlBinaryArrayElementOutOfRange()
+        {
+            ExceptionAssert.Throws<JsonSerializationException>(() =>
+                JsonConvert.DeserializeObject<SqlBinaryClass>(@"{""SqlBinary"":[99999]}", new BinaryConverter()),
+                "Error reading binary. Array element value is outside the valid byte range (0-255). Path 'SqlBinary[0]', line 1, position 19.");
+
+            ExceptionAssert.Throws<JsonSerializationException>(() =>
+                JsonConvert.DeserializeObject<SqlBinaryClass>(@"{""SqlBinary"":[-1]}", new BinaryConverter()),
+                "Error reading binary. Array element value is outside the valid byte range (0-255). Path 'SqlBinary[0]', line 1, position 16.");
+        }
 #endif
 
         [Test]
