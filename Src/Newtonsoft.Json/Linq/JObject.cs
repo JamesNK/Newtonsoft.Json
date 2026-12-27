@@ -61,7 +61,7 @@ namespace Newtonsoft.Json.Linq
         , INotifyPropertyChanging
 #endif
     {
-        private readonly JPropertyKeyedCollection _properties = new JPropertyKeyedCollection();
+        private readonly JPropertyKeyedCollection _properties;
 
         /// <summary>
         /// Gets the container's children tokens.
@@ -86,6 +86,7 @@ namespace Newtonsoft.Json.Linq
         /// </summary>
         public JObject()
         {
+            _properties = new JPropertyKeyedCollection();
         }
 
         /// <summary>
@@ -93,13 +94,16 @@ namespace Newtonsoft.Json.Linq
         /// </summary>
         /// <param name="other">A <see cref="JObject"/> object to copy from.</param>
         public JObject(JObject other)
-            : base(other, settings: null)
+            : this(other, settings: null)
         {
         }
 
         internal JObject(JObject other, JsonCloneSettings? settings)
-            : base(other, settings)
         {
+            ValidationUtils.ArgumentNotNull(other, nameof(other));
+
+            _properties = new JPropertyKeyedCollection(other._properties.Count);
+            CopyFrom(other, settings);
         }
 
         /// <summary>
@@ -116,6 +120,7 @@ namespace Newtonsoft.Json.Linq
         /// </summary>
         /// <param name="content">The contents of the object.</param>
         public JObject(object content)
+            : this()
         {
             Add(content);
         }

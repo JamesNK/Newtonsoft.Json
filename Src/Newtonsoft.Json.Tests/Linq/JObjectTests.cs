@@ -78,6 +78,27 @@ namespace Newtonsoft.Json.Tests.Linq
 #endif
 
         [Test]
+        public void CopyConstructorPreservesPropertyOrderAndLookup()
+        {
+            JObject original = JObject.Parse(@"{'a':1,'B':2,'A':3,'b':4,'c':5}");
+            JObject copy = new JObject(original);
+
+            Assert.AreEqual(original.ToString(Formatting.None), copy.ToString(Formatting.None));
+            Assert.AreEqual(1, (int)copy["a"]);
+            Assert.AreEqual(3, (int)copy["A"]);
+
+            copy.Remove("a");
+            copy["B"] = 6;
+            copy.Add("d", 7);
+
+            Assert.AreEqual(1, (int)original["a"]);
+            Assert.AreEqual(2, (int)original["B"]);
+            Assert.IsNull(original["d"]);
+            Assert.AreEqual(3, (int)copy["A"]);
+            Assert.AreEqual(7, (int)copy["d"]);
+        }
+
+        [Test]
         public void ReadWithSupportMultipleContent()
         {
             string json = @"{ 'name': 'Admin' }{ 'name': 'Publisher' }";

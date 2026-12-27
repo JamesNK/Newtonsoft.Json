@@ -38,8 +38,12 @@ namespace Newtonsoft.Json.Linq
 
         private Dictionary<string, JToken>? _dictionary;
 
-        public JPropertyKeyedCollection() : base(new List<JToken>())
+        public JPropertyKeyedCollection(int capacity = 0) : base(new List<JToken>(capacity))
         {
+            if (capacity > 0)
+            {
+                _dictionary = new Dictionary<string, JToken>(capacity, Comparer);
+            }
         }
 
         private void AddKey(string key, JToken item)
