@@ -54,6 +54,16 @@ namespace Newtonsoft.Json.Tests.Linq
     public class JTokenTests : TestFixtureBase
     {
         [Test]
+        public void ValueAsDecimalFromScientificNotation()
+        {
+            JObject o = JObject.Parse("{'value':'4.0E-7'}");
+
+            Assert.AreEqual(0.0000004m, o["value"]!.Value<decimal>());
+            Assert.AreEqual(0.0000004m, o.Value<decimal?>("value"));
+            Assert.AreEqual(1200m, new JValue("1.2e+3").Value<decimal>());
+        }
+
+        [Test]
         public void DeepEqualsObjectOrder()
         {
             string ob1 = @"{""key1"":""1"",""key2"":""2""}";
