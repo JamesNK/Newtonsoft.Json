@@ -300,6 +300,11 @@ namespace Newtonsoft.Json.Linq
                     return (U?)converted;
                 }
 #endif
+                if (targetType == typeof(Guid) && value.Value is string guid)
+                {
+                    return (U)(object)new Guid(guid);
+                }
+
                 return (U?)System.Convert.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
             }
         }

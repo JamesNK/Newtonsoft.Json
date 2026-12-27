@@ -54,6 +54,17 @@ namespace Newtonsoft.Json.Tests.Linq
     public class JTokenTests : TestFixtureBase
     {
         [Test]
+        public void ValueAsGuidFromString()
+        {
+            JArray array = JArray.Parse("['be85e900-8f2d-4b14-9bc4-462b3b0871ca', null]");
+            Guid expected = new Guid("be85e900-8f2d-4b14-9bc4-462b3b0871ca");
+
+            Assert.AreEqual(expected, array[0].Value<Guid>());
+            Assert.AreEqual(new Guid?[] { expected, null }, array.Values<Guid?>().ToArray());
+            Assert.AreEqual(JTokenType.String, array[0].Type);
+        }
+
+        [Test]
         public void DeepEqualsObjectOrder()
         {
             string ob1 = @"{""key1"":""1"",""key2"":""2""}";
