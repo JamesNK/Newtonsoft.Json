@@ -53,6 +53,18 @@ namespace Newtonsoft.Json.Tests.Linq
     [TestFixture]
     public class JTokenTests : TestFixtureBase
     {
+#if !(NET20 || NET35 || PORTABLE || PORTABLE40) || NETSTANDARD2_0 || NET6_0_OR_GREATER
+        [Test]
+        public void ValueAsDoubleFromBigInteger()
+        {
+            JObject o = JObject.Parse("{'n':100000000000000000000000000000000000}");
+            JToken number = o["n"]!;
+
+            Assert.AreEqual((double)number, number.Value<double>());
+            Assert.AreEqual((double)number, o.Value<double?>("n"));
+        }
+#endif
+
         [Test]
         public void DeepEqualsObjectOrder()
         {

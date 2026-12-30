@@ -28,6 +28,9 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Utilities;
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
+#if HAVE_BIG_INTEGER
+using System.Numerics;
+#endif
 using System.Runtime.CompilerServices;
 #if !HAVE_LINQ
 using Newtonsoft.Json.Utilities.LinqBridge;
@@ -298,6 +301,12 @@ namespace Newtonsoft.Json.Linq
                 if (value.Value != null && ConvertUtils.TryConvertModernNumber(value.Value, CultureInfo.InvariantCulture, targetType, out object? converted))
                 {
                     return (U?)converted;
+                }
+#endif
+#if HAVE_BIG_INTEGER
+                if (targetType == typeof(double) && value.Value is BigInteger integer)
+                {
+                    return (U)(object)(double)integer;
                 }
 #endif
                 return (U?)System.Convert.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
