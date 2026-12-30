@@ -111,6 +111,11 @@ namespace Newtonsoft.Json.Linq
         {
             ValidationUtils.ArgumentNotNull(other, nameof(other));
 
+            CopyFrom(other, settings);
+        }
+
+        internal void CopyFrom(JContainer other, JsonCloneSettings? settings)
+        {
             bool copyAnnotations = settings?.CopyAnnotations ?? true;
 
             if (copyAnnotations)
