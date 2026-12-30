@@ -1,6 +1,10 @@
 #if NET8_0_OR_GREATER && !NETSTANDARD2_0
 using System;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Utilities;
 #if DNXCORE50
 using Xunit;
 using Test = Xunit.FactAttribute;
@@ -26,6 +30,67 @@ namespace Newtonsoft.Json.Tests.Issues
             Assert.AreEqual(1, result!.P1);
             Assert.AreEqual(128, result.P128);
             Assert.AreEqual(255, result.P255);
+        }
+
+        [Test]
+        public void DeserializeTypeWithConstructorContaining128ValueTypeParameters()
+        {
+            const int parameterCount = 128;
+            TypeBuilder typeBuilder = CreateTypeBuilder("ManyParameterConstructor");
+            FieldBuilder value = typeBuilder.DefineField("Value", typeof(int), FieldAttributes.Public | FieldAttributes.InitOnly);
+            Type[] parameterTypes = Enumerable.Repeat(typeof(int), parameterCount).ToArray();
+            ConstructorBuilder constructor = typeBuilder.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, parameterTypes);
+            for (int i = 1; i < parameterCount; i++)
+            {
+                constructor.DefineParameter(i, ParameterAttributes.None, $"unused{i}");
+            }
+            constructor.DefineParameter(parameterCount, ParameterAttributes.None, "value");
+
+            ILGenerator il = constructor.GetILGenerator();
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Call, typeof(object).GetConstructor(Type.EmptyTypes)!);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldarg, (short)parameterCount);
+            il.Emit(OpCodes.Stfld, value);
+            il.Emit(OpCodes.Ret);
+
+            Type type = typeBuilder.CreateType()!;
+            object? result = JsonConvert.DeserializeObject("{\"Value\":42}", type);
+
+            Assert.AreEqual(42, type.GetField("Value")!.GetValue(result));
+        }
+
+        [Test]
+        public void CreateMethodCallWithByRefLocalsBeyondShortOpcodeRange()
+        {
+            TypeBuilder typeBuilder = CreateTypeBuilder("ManyParameterMethod");
+            Type[] parameterTypes = Enumerable.Repeat(typeof(int), 127)
+                .Concat(new[] { typeof(int).MakeByRefType(), typeof(string).MakeByRefType() })
+                .ToArray();
+            MethodBuilder method = typeBuilder.DefineMethod("AddLength", MethodAttributes.Public | MethodAttributes.Static, typeof(int), parameterTypes);
+            ILGenerator il = method.GetILGenerator();
+            il.Emit(OpCodes.Ldarg, (short)127);
+            il.Emit(OpCodes.Ldind_I4);
+            il.Emit(OpCodes.Ldarg, (short)128);
+            il.Emit(OpCodes.Ldind_Ref);
+            il.Emit(OpCodes.Callvirt, typeof(string).GetProperty(nameof(string.Length))!.GetMethod!);
+            il.Emit(OpCodes.Add);
+            il.Emit(OpCodes.Ret);
+
+            Type type = typeBuilder.CreateType()!;
+            var call = DynamicReflectionDelegateFactory.Instance.CreateMethodCall<object?>(type.GetMethod("AddLength")!);
+            object?[] args = new object?[parameterTypes.Length];
+            args[127] = 37;
+            args[128] = "hello";
+
+            Assert.AreEqual(42, call(null, args));
+        }
+
+        private static TypeBuilder CreateTypeBuilder(string name)
+        {
+            return AssemblyBuilder.DefineDynamicAssembly(new AssemblyName(name), AssemblyBuilderAccess.Run)
+                .DefineDynamicModule(name)
+                .DefineType(name, TypeAttributes.Public);
         }
     }
 
