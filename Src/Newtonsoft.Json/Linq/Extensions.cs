@@ -300,6 +300,11 @@ namespace Newtonsoft.Json.Linq
                     return (U?)converted;
                 }
 #endif
+                if (targetType == typeof(decimal) && value.Value is string text)
+                {
+                    return (U)(object)decimal.Parse(text, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture);
+                }
+
                 return (U?)System.Convert.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
             }
         }
