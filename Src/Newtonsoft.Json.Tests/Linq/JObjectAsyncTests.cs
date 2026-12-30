@@ -38,6 +38,7 @@ using NUnit.Framework;
 using Newtonsoft.Json.Linq;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Newtonsoft.Json.Tests.Linq
@@ -199,6 +200,27 @@ namespace Newtonsoft.Json.Tests.Linq
         }
 
         [Test]
+        public async Task ParseMultipleProperties_IgnoreDuplicateSetting_CancellationTokenAsync()
+        {
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                CancelOnDuplicatePropertyValueReader reader = new CancelOnDuplicatePropertyValueReader(
+                    @"{""Name"":""Name1"",""Name"":{""nested"":[1,2,3]}}",
+                    source);
+
+                Task<JObject> loadTask = JObject.LoadAsync(reader, new JsonLoadSettings
+                {
+                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Ignore
+                }, source.Token);
+
+                OperationCanceledException exception = await ExceptionAssert.ThrowsAsync<OperationCanceledException>(() => loadTask);
+                Assert.AreEqual(source.Token, exception.CancellationToken);
+                Assert.IsTrue(loadTask.IsCanceled);
+                Assert.IsTrue(reader.CancellationTokenPassedToDuplicateSkip);
+            }
+        }
+
+        [Test]
         public async Task ParseMultipleProperties_ReplaceInterleavedAndNestedAsync()
         {
             string json = @"{
@@ -239,6 +261,37 @@ namespace Newtonsoft.Json.Tests.Linq
             await o.ReadTokenFromAsync(reader, null);
 
             Assert.AreEqual(4, (int)o["b"]);
+        }
+
+        private sealed class CancelOnDuplicatePropertyValueReader : JsonTextReader
+        {
+            private readonly CancellationTokenSource _cancellationTokenSource;
+            private int _namePropertyCount;
+
+            public CancelOnDuplicatePropertyValueReader(string json, CancellationTokenSource cancellationTokenSource)
+                : base(new StringReader(json))
+            {
+                _cancellationTokenSource = cancellationTokenSource;
+            }
+
+            public bool CancellationTokenPassedToDuplicateSkip { get; private set; }
+
+            public override async Task<bool> ReadAsync(CancellationToken cancellationToken = default)
+            {
+                if (TokenType == JsonToken.PropertyName && Value?.ToString() == "Name" && _namePropertyCount == 2)
+                {
+                    CancellationTokenPassedToDuplicateSkip = cancellationToken == _cancellationTokenSource.Token;
+                    _cancellationTokenSource.Cancel();
+                }
+
+                bool result = await base.ReadAsync(cancellationToken).ConfigureAwait(false);
+                if (result && TokenType == JsonToken.PropertyName && Value?.ToString() == "Name")
+                {
+                    _namePropertyCount++;
+                }
+
+                return result;
+            }
         }
 
         private sealed class NoPropertyIndexSearchJObject : JObject
