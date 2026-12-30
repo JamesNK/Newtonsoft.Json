@@ -97,9 +97,8 @@ namespace Newtonsoft.Json.Utilities
             LocalBuilder localConvertible = generator.DeclareLocal(typeof(IConvertible));
             LocalBuilder localObject = generator.DeclareLocal(typeof(object));
 
-            OpCode variableAddressOpCode = args.Length < 256 ? OpCodes.Ldloca_S : OpCodes.Ldloca;
-            OpCode variableLoadOpCode = args.Length < 256 ? OpCodes.Ldloc_S : OpCodes.Ldloc;
-
+            // Use long-form opcodes for parameter locals; ILGenerator on modern runtimes
+            // emits a shorter encoding when the local index fits.
             for (int i = 0; i < args.Length; i++)
             {
                 ParameterInfo parameter = args[i];
@@ -125,7 +124,7 @@ namespace Newtonsoft.Json.Utilities
                             generator.Emit(OpCodes.Brtrue_S, skipSettingDefault);
 
                             // parameter has no value, initialize to default
-                            generator.Emit(variableAddressOpCode, localVariable);
+                            generator.Emit(OpCodes.Ldloca, localVariable);
                             generator.Emit(OpCodes.Initobj, parameterType);
                             generator.Emit(OpCodes.Br_S, finishedProcessingParameter);
 
@@ -133,7 +132,7 @@ namespace Newtonsoft.Json.Utilities
                             generator.MarkLabel(skipSettingDefault);
                             generator.PushArrayInstance(argsIndex, i);
                             generator.UnboxIfNeeded(parameterType);
-                            generator.Emit(OpCodes.Stloc_S, localVariable);
+                            generator.Emit(OpCodes.Stloc, localVariable);
 
                             // parameter finished, we out!
                             generator.MarkLabel(finishedProcessingParameter);
@@ -141,11 +140,11 @@ namespace Newtonsoft.Json.Utilities
                         else
                         {
                             generator.UnboxIfNeeded(parameterType);
-                            generator.Emit(OpCodes.Stloc_S, localVariable);
+                            generator.Emit(OpCodes.Stloc, localVariable);
                         }
                     }
 
-                    generator.Emit(variableAddressOpCode, localVariable);
+                    generator.Emit(OpCodes.Ldloca, localVariable);
                 }
                 else if (parameterType.IsValueType())
                 {
@@ -163,9 +162,9 @@ namespace Newtonsoft.Json.Utilities
 
                     // parameter has no value, initialize to default
                     LocalBuilder localVariable = generator.DeclareLocal(parameterType);
-                    generator.Emit(variableAddressOpCode, localVariable);
+                    generator.Emit(OpCodes.Ldloca, localVariable);
                     generator.Emit(OpCodes.Initobj, parameterType);
-                    generator.Emit(variableLoadOpCode, localVariable);
+                    generator.Emit(OpCodes.Ldloc, localVariable);
                     generator.Emit(OpCodes.Br_S, finishedProcessingParameter);
 
                     // argument has value, try to convert it to parameter type
