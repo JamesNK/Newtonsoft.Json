@@ -538,7 +538,7 @@ namespace Newtonsoft.Json.Utilities
 
         // Matches the conversion in .NET 10 and earlier, including its rounding and scale.
         // Based on VarDecFromR8 in https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/Decimal.DecCalc.cs
-        private static decimal ToRoundedDecimal(double value, int precision)
+        internal static decimal ToRoundedDecimal(double value, int precision)
         {
             const int maxScale = 28;
 

@@ -79,7 +79,7 @@ namespace Newtonsoft.Json.Serialization
             object? resolvedValue = (value is JValue v) ? v.Value : value;
 
             return typeCode == TypeCode.Decimal
-                ? ConvertUtils.ToDecimal(resolvedValue, CultureInfo.InvariantCulture)
+                ? ConvertUtils.ChangeType(resolvedValue, typeof(decimal), CultureInfo.InvariantCulture)!
                 : System.Convert.ChangeType(resolvedValue, typeCode, CultureInfo.InvariantCulture)!;
         }
 

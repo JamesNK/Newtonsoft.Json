@@ -28,6 +28,7 @@ using System.Globalization;
 using System.Runtime.Serialization;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
+using Newtonsoft.Json.Utilities;
 #if DNXCORE50
 using Xunit;
 using Test = Xunit.FactAttribute;
@@ -186,6 +187,71 @@ namespace Newtonsoft.Json.Tests.Issues
             Assert.AreEqual(0.1m, rates.First);
             Assert.AreEqual(0.1m, rates.Second);
         }
+
+        [Test]
+        public void FormatterConverter_DecimalTypeCode_ConvertsLikeChangeType()
+        {
+            JsonFormatterConverter converter = new JsonFormatterConverter(
+                new JsonSerializerInternalReader(new JsonSerializer()),
+                new JsonISerializableContract(typeof(SerializableRates)),
+                null);
+
+            Assert.AreEqual(0.1m, converter.Convert(new JValue(0.1d), TypeCode.Decimal));
+            ExceptionAssert.Throws<InvalidCastException>(() => converter.Convert(JValue.CreateNull(), TypeCode.Decimal));
+        }
+
+#if !NET11_0_OR_GREATER
+        // Before .NET 11, Convert.ToDecimal is the behavior that ToRoundedDecimal reproduces.
+        [Test]
+        public void ToRoundedDecimal_MatchesRuntimeConversion()
+        {
+            double[] edgeCases =
+            {
+                0d, double.Epsilon, 4.9E-29, 5E-29, 5.1E-29, 1E-28, 1.5E-28, 1E-9, 0.1, 0.5, 1, 1.5, 2.5, 100,
+                0.1234567890123445, 0.1234567890123455, 123456.5, 1234567.5, 9999999.5, 99999995, 999999999999999.5,
+                1E14, 1E15, 1E16, 1E20, 1E28, 7.9E28, Math.Pow(2, 96) - Math.Pow(2, 43), Math.Pow(2, 96), double.MaxValue,
+                double.PositiveInfinity, double.NaN
+            };
+            foreach (double value in edgeCases)
+            {
+                AssertMatchesRuntimeConversion(value);
+                AssertMatchesRuntimeConversion(-value);
+            }
+
+            Random random = new Random(3136);
+            for (int i = 0; i < 100000; i++)
+            {
+                double value = (1 + random.NextDouble()) * Math.Pow(2, random.Next(-98, 96));
+                AssertMatchesRuntimeConversion(i % 2 == 0 ? value : -value);
+
+                // Few digits, so that trailing zeros are removed.
+                AssertMatchesRuntimeConversion(random.Next(100000) / Math.Pow(10, random.Next(0, 12)));
+            }
+        }
+
+        private static void AssertMatchesRuntimeConversion(double value)
+        {
+            float single = (float)value;
+
+            Assert.AreEqual(GetBits(() => Convert.ToDecimal(value)), GetBits(() => ConvertUtils.ToRoundedDecimal(value, 15)), "double " + value.ToString("R", CultureInfo.InvariantCulture));
+            Assert.AreEqual(GetBits(() => Convert.ToDecimal(single)), GetBits(() => ConvertUtils.ToRoundedDecimal(single, 7)), "float " + single.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        private delegate decimal DecimalConversion();
+
+        private static string GetBits(DecimalConversion convert)
+        {
+            try
+            {
+                int[] bits = decimal.GetBits(convert());
+                return bits[0] + " " + bits[1] + " " + bits[2] + " " + bits[3];
+            }
+            catch (OverflowException)
+            {
+                return "overflow";
+            }
+        }
+#endif
 
         public class Rated
         {
