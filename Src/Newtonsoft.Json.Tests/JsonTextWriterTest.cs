@@ -139,6 +139,7 @@ namespace Newtonsoft.Json.Tests
         private class ThrowingArrayPool : IArrayPool<char>
         {
             public bool ThrowOnNextRent { get; set; }
+            public bool ThrowOnNextReturn { get; set; }
             public List<char[]> RentedArrays { get; } = new List<char[]>();
             public List<char[]> ReturnedArrays { get; } = new List<char[]>();
 
@@ -160,6 +161,12 @@ namespace Newtonsoft.Json.Tests
                 if (array != null)
                 {
                     ReturnedArrays.Add(array);
+
+                    if (ThrowOnNextReturn)
+                    {
+                        ThrowOnNextReturn = false;
+                        throw new InvalidOperationException("Failed after accepting the returned buffer.");
+                    }
                 }
             }
         }
@@ -211,6 +218,27 @@ namespace Newtonsoft.Json.Tests
 
             Assert.AreEqual(1, arrayPool.RentedArrays.Count);
             Assert.AreEqual(1, arrayPool.ReturnedArrays.Count);
+            Assert.AreSame(arrayPool.RentedArrays[0], arrayPool.ReturnedArrays[0]);
+        }
+
+        [Test]
+        public void BufferTest_ReturnThrowsDoesNotDoubleReturnOrRentReplacement()
+        {
+            ThrowingArrayPool arrayPool = new ThrowingArrayPool();
+
+            using (JsonTextWriter writer = new JsonTextWriter(new StringWriter(CultureInfo.InvariantCulture)))
+            {
+                writer.ArrayPool = arrayPool;
+                writer.WriteValue("\"ab");
+
+                arrayPool.ThrowOnNextReturn = true;
+                ExceptionAssert.Throws<InvalidOperationException>(
+                    () => writer.WriteValue("\"" + new string('a', 100)),
+                    "Failed after accepting the returned buffer.");
+            }
+
+            Assert.AreEqual(1, arrayPool.ReturnedArrays.Count);
+            Assert.AreEqual(1, arrayPool.RentedArrays.Count);
             Assert.AreSame(arrayPool.RentedArrays[0], arrayPool.ReturnedArrays[0]);
         }
 

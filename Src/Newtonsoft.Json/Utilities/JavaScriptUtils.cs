@@ -59,21 +59,18 @@ namespace Newtonsoft.Json.Utilities
             bufferPool?.Return(buffer);
         }
 
-        public static char[] EnsureBufferSize(IArrayPool<char>? bufferPool, int size, char[]? buffer)
+        public static void EnsureBufferSize(IArrayPool<char>? bufferPool, int size, [NotNull] ref char[]? buffer)
         {
-            if (bufferPool == null)
+            char[]? oldBuffer = buffer;
+            // A pool may accept the old buffer and then throw, so do not keep it for cleanup.
+            buffer = null;
+
+            if (oldBuffer != null)
             {
-                return new char[size];
+                ReturnBuffer(bufferPool, oldBuffer);
             }
 
-            char[] newBuffer = bufferPool.Rent(size);
-
-            if (buffer != null)
-            {
-                bufferPool.Return(buffer);
-            }
-
-            return newBuffer;
+            buffer = RentBuffer(bufferPool, size);
         }
     }
 
@@ -168,7 +165,7 @@ namespace Newtonsoft.Json.Utilities
                     {
                         if (writeBuffer == null || writeBuffer.Length < lastWritePosition)
                         {
-                            writeBuffer = BufferUtils.EnsureBufferSize(bufferPool, lastWritePosition, writeBuffer);
+                            BufferUtils.EnsureBufferSize(bufferPool, lastWritePosition, ref writeBuffer);
                         }
 
                         // write unchanged chars at start of text.
@@ -232,7 +229,7 @@ namespace Newtonsoft.Json.Utilities
                                     {
                                         if (writeBuffer == null || writeBuffer.Length < UnicodeTextLength)
                                         {
-                                            writeBuffer = BufferUtils.EnsureBufferSize(bufferPool, UnicodeTextLength, writeBuffer);
+                                            BufferUtils.EnsureBufferSize(bufferPool, UnicodeTextLength, ref writeBuffer);
                                         }
 
                                         StringUtils.ToCharAsUnicode(c, writeBuffer!);
@@ -302,7 +299,7 @@ namespace Newtonsoft.Json.Utilities
                     {
                         if (writeBuffer == null || writeBuffer.Length < length)
                         {
-                            writeBuffer = BufferUtils.EnsureBufferSize(bufferPool, length, writeBuffer);
+                            BufferUtils.EnsureBufferSize(bufferPool, length, ref writeBuffer);
                         }
 
                         s.CopyTo(lastWritePosition, writeBuffer, 0, length);
