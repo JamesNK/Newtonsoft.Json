@@ -25,7 +25,9 @@
 
 using System;
 using System.Globalization;
+using System.Runtime.Serialization;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 #if DNXCORE50
 using Xunit;
 using Test = Xunit.FactAttribute;
@@ -124,9 +126,88 @@ namespace Newtonsoft.Json.Tests.Issues
             ExceptionAssert.Throws<OverflowException>(() => { decimal _ = (decimal)new JValue(double.NaN); });
         }
 
+        [Test]
+        public void ExplicitConversion_DoubleMidpoint_RoundsScaledValue()
+        {
+            JToken token = JToken.Parse("0.1234567890123455");
+
+            Assert.AreEqual(0.123456789012346m, (decimal)token);
+        }
+
+        [Test]
+        public void ExplicitConversion_ValueRoundsToZero_ReturnsPositiveZero()
+        {
+            Assert.AreEqual(0, decimal.GetBits((decimal)new JValue(-0d))[3]);
+            Assert.AreEqual(0, decimal.GetBits((decimal)new JValue(-1E-30d))[3]);
+        }
+
+        [Test]
+        public void ExplicitConversion_SmallSingle_RoundsAtMaximumScale()
+        {
+            Assert.AreEqual(1E-28m, (decimal)new JValue(5E-29f));
+            Assert.AreEqual("0.0000000010", ((decimal)new JValue(1E-09f)).ToString(CultureInfo.InvariantCulture));
+        }
+
+        [Test]
+        public void ExplicitConversion_LargeDouble_RoundsToFifteenSignificantDigits()
+        {
+            Assert.AreEqual(-12345678901234600000m, (decimal)new JValue(-12345678901234567890d));
+        }
+
+#if HAVE_HALF
+        [Test]
+        public void HalfValue_ReturnsSameDecimalFromEachConversion()
+        {
+            JValue value = new JValue((object)(Half)0.1f);
+
+            Assert.AreEqual(0.09997559m, (decimal)value);
+            Assert.AreEqual(0.09997559m, value.Value<decimal>());
+            Assert.AreEqual(0.09997559m, value.ToObject<decimal>());
+        }
+#endif
+
+        [Test]
+        public void Deserialize_ReaderPositionedOnDouble_ReturnsDecimalWrittenInJson()
+        {
+            JTokenReader reader = new JTokenReader(new JValue(0.1d));
+            Assert.IsTrue(reader.Read());
+
+            Assert.AreEqual(0.1m, new JsonSerializer().Deserialize<decimal>(reader));
+        }
+
+        [Test]
+        public void Deserialize_SerializableObject_ReturnsDecimalWrittenInJson()
+        {
+            SerializableRates rates = JsonConvert.DeserializeObject<SerializableRates>(@"{""first"":0.1,""second"":0.1}", new JsonSerializerSettings
+            {
+                ContractResolver = new DefaultContractResolver { IgnoreSerializableInterface = false }
+            });
+
+            Assert.AreEqual(0.1m, rates.First);
+            Assert.AreEqual(0.1m, rates.Second);
+        }
+
         public class Rated
         {
             public decimal Rate { get; set; }
+        }
+
+        [Serializable]
+        public class SerializableRates : ISerializable
+        {
+            public decimal First { get; }
+            public decimal Second { get; }
+
+            protected SerializableRates(SerializationInfo info, StreamingContext context)
+            {
+                First = info.GetDecimal("first");
+                Second = (decimal)info.GetValue("second", typeof(decimal));
+            }
+
+            public void GetObjectData(SerializationInfo info, StreamingContext context)
+            {
+                throw new NotSupportedException();
+            }
         }
     }
 }

@@ -57,7 +57,7 @@ namespace Newtonsoft.Json.Serialization
             ValidationUtils.ArgumentNotNull(value, nameof(value));
 
             JValue v = (JValue)value;
-            return (T)System.Convert.ChangeType(v.Value, typeof(T), CultureInfo.InvariantCulture)!;
+            return (T)ConvertUtils.ChangeType(v.Value, typeof(T), CultureInfo.InvariantCulture)!;
         }
 
         public object Convert(object value, Type type)
@@ -78,7 +78,9 @@ namespace Newtonsoft.Json.Serialization
 
             object? resolvedValue = (value is JValue v) ? v.Value : value;
 
-            return System.Convert.ChangeType(resolvedValue, typeCode, CultureInfo.InvariantCulture)!;
+            return typeCode == TypeCode.Decimal
+                ? ConvertUtils.ToDecimal(resolvedValue, CultureInfo.InvariantCulture)
+                : System.Convert.ChangeType(resolvedValue, typeCode, CultureInfo.InvariantCulture)!;
         }
 
         public bool ToBoolean(object value)

@@ -204,7 +204,7 @@ namespace Newtonsoft.Json.Tests.JsonTextReaderTests
             Assert.AreEqual(JsonToken.Float, reader.TokenType);
 
             Assert.IsTrue(await reader.ReadAsync());
-            Assert.AreEqual(Convert.ToDecimal(1E-06), reader.Value);
+            Assert.AreEqual(0.000001m, reader.Value);
             Assert.AreEqual(typeof(decimal), reader.ValueType);
             Assert.AreEqual(JsonToken.Float, reader.TokenType);
 

@@ -1070,7 +1070,7 @@ namespace Newtonsoft.Json.Serialization
 #endif
 
                         // this won't work when converting to a custom IConvertible
-                        return Convert.ChangeType(value, contract.NonNullableUnderlyingType, culture);
+                        return ConvertUtils.ChangeType(value, contract.NonNullableUnderlyingType, culture);
                     }
 
 #if HAVE_MEMORY

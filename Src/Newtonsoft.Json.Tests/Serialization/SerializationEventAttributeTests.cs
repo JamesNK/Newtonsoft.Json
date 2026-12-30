@@ -145,7 +145,7 @@ namespace Newtonsoft.Json.Tests.Serialization
                 1.1m,
                 2.222222222m,
                 int.MaxValue,
-                Convert.ToDecimal(Math.PI)
+                3.14159265358979m
             };
 
             Assert.AreEqual(11, obj.Member1);
@@ -183,7 +183,7 @@ namespace Newtonsoft.Json.Tests.Serialization
                 { 1.1m, "first" },
                 { 2.222222222m, "second" },
                 { int.MaxValue, "third" },
-                { Convert.ToDecimal(Math.PI), "fourth" }
+                { 3.14159265358979m, "fourth" }
             };
 
             Assert.AreEqual(11, obj.Member1);

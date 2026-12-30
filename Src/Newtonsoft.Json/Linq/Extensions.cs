@@ -294,18 +294,13 @@ namespace Newtonsoft.Json.Linq
                     targetType = Nullable.GetUnderlyingType(targetType)!;
                 }
 
-                if (targetType == typeof(decimal) && (value.Value is double || value.Value is float))
-                {
-                    return (U?)(object)ConvertUtils.ToDecimal(value.Value, CultureInfo.InvariantCulture);
-                }
-
 #if HAVE_HALF
                 if (value.Value != null && ConvertUtils.TryConvertModernNumber(value.Value, CultureInfo.InvariantCulture, targetType, out object? converted))
                 {
                     return (U?)converted;
                 }
 #endif
-                return (U?)System.Convert.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
+                return (U?)ConvertUtils.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
             }
         }
 

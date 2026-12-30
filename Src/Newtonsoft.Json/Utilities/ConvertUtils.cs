@@ -489,7 +489,7 @@ namespace Newtonsoft.Json.Utilities
 
                 value = targetType == typeof(BigInteger) ? new BigInteger((float)source)
                     : targetType == typeof(string) ? source.ToString(null, culture)
-                    : System.Convert.ChangeType((float)source, targetType, culture);
+                    : ChangeType((float)source, targetType, culture);
                 return true;
             }
             value = null;
@@ -497,23 +497,35 @@ namespace Newtonsoft.Json.Utilities
         }
 #endif
 
-        // 2^96, the smallest magnitude outside the range of decimal.
-        private const double DecimalOverflowThreshold = 79228162514264337593543950336d;
+        // .NET 11 converts double and float to decimal exactly (0.1 becomes 0.1000000000000000055511151231).
+        // Earlier runtimes round to 15 and 7 significant digits.
+        private static readonly bool ExactFloatToDecimal = System.Convert.ToDecimal(0.1d) != 0.1m;
 
-        // .NET 11 converts double and float to their exact binary value (0.1 becomes 0.1000000000000000055511151231).
-        // On those runtimes, round to 15 and 7 significant digits as earlier runtimes did.
-        private static readonly bool ExactDoubleToDecimal = System.Convert.ToDecimal(0.1d) != 0.1m;
-        private static readonly bool ExactSingleToDecimal = System.Convert.ToDecimal(0.1f) != 0.1m;
+        private static readonly double[] DoublePowersOf10 =
+        {
+            1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19,
+            1e20, 1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28
+        };
+
+        public static object? ChangeType(object? value, Type targetType, IFormatProvider provider)
+        {
+            return targetType == typeof(decimal) && (value is double || value is float)
+                ? ToDecimal(value, provider)
+                : System.Convert.ChangeType(value, targetType, provider);
+        }
 
         public static decimal ToDecimal(object? value, IFormatProvider provider)
         {
-            if (value is double d)
+            if (ExactFloatToDecimal)
             {
-                return ToDecimal(d);
-            }
-            if (value is float f)
-            {
-                return ToDecimal(f);
+                if (value is double d)
+                {
+                    return ToRoundedDecimal(d, 15);
+                }
+                if (value is float f)
+                {
+                    return ToRoundedDecimal(f, 7);
+                }
             }
 
             return System.Convert.ToDecimal(value, provider);
@@ -521,30 +533,54 @@ namespace Newtonsoft.Json.Utilities
 
         public static decimal ToDecimal(double value)
         {
-            if (!ExactDoubleToDecimal || double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) >= DecimalOverflowThreshold)
-            {
-                return System.Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-            }
-
-            return ParseRoundedDecimal(value.ToString("G15", CultureInfo.InvariantCulture));
+            return ExactFloatToDecimal ? ToRoundedDecimal(value, 15) : System.Convert.ToDecimal(value);
         }
 
-        public static decimal ToDecimal(float value)
+        // Matches the conversion in .NET 10 and earlier, including its rounding and scale.
+        // Based on VarDecFromR8 in https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/Decimal.DecCalc.cs
+        private static decimal ToRoundedDecimal(double value, int precision)
         {
-            if (!ExactSingleToDecimal || float.IsNaN(value) || float.IsInfinity(value) || Math.Abs(value) >= DecimalOverflowThreshold)
+            const int maxScale = 28;
+
+            double d = Math.Abs(value);
+            int exponent = (int)(BitConverter.DoubleToInt64Bits(d) >> 52) - 1022;
+            if (exponent < -94)
             {
-                return System.Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+                return 0m;
+            }
+            if (exponent > 96)
+            {
+                // Out of range, NaN or infinity. Throws OverflowException.
+                return System.Convert.ToDecimal(value);
             }
 
-            return ParseRoundedDecimal(value.ToString("G7", CultureInfo.InvariantCulture));
-        }
+            // Scale to an integer with the required number of digits. 19728 / 2^16 approximates log10(2).
+            int scale = Math.Min(precision - 1 - ((exponent * 19728) >> 16), maxScale);
+            if (scale == -1 && d < DoublePowersOf10[precision])
+            {
+                scale = 0;
+            }
+            d = scale >= 0 ? d * DoublePowersOf10[scale] : d / DoublePowersOf10[-scale];
+            if (d < DoublePowersOf10[precision - 1] && scale < maxScale)
+            {
+                d *= 10;
+                scale++;
+            }
 
-        private static decimal ParseRoundedDecimal(string s)
-        {
-            decimal d = decimal.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+            long mantissa = (long)Math.Round(d);
+            if (mantissa == 0)
+            {
+                return 0m;
+            }
 
-            // Remove trailing zeros, e.g. 1E-30 parses as 0.0000000000000000000000000000.
-            return d / 1.0000000000000000000000000000m;
+            for (int i = Math.Min(scale, precision - 1); i > 0 && mantissa % 10 == 0; i--)
+            {
+                mantissa /= 10;
+                scale--;
+            }
+
+            decimal result = new decimal((int)mantissa, (int)(mantissa >> 32), 0, value < 0, (byte)Math.Max(scale, 0));
+            return scale >= 0 ? result : result / new decimal(1, 0, 0, false, (byte)-scale);
         }
 
 #region TryConvert
@@ -625,12 +661,6 @@ namespace Newtonsoft.Json.Utilities
             }
 #endif
 
-            if (targetType == typeof(decimal) && (initialValue is double || initialValue is float))
-            {
-                value = ToDecimal(initialValue, culture);
-                return ConvertResult.Success;
-            }
-
             // use Convert.ChangeType if both types are IConvertible
             if (IsConvertible(initialValue.GetType()) && IsConvertible(targetType))
             {
@@ -648,7 +678,7 @@ namespace Newtonsoft.Json.Utilities
                     }
                 }
 
-                value = System.Convert.ChangeType(initialValue, targetType, culture);
+                value = ChangeType(initialValue, targetType, culture);
                 return ConvertResult.Success;
             }
 
