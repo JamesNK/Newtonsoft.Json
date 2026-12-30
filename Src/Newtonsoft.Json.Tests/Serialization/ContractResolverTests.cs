@@ -201,6 +201,64 @@ namespace Newtonsoft.Json.Tests.Serialization
             Assert.AreEqual(typeof(DefaultValueAttribute), property.AttributeProvider.GetAttributes(false)[0].GetType());
         }
 
+#if !NETSTANDARD2_0 && (!(PORTABLE || PORTABLE40) || NET6_0_OR_GREATER)
+        [Test]
+        public void DeserializeGetterOnlyPropertyMarkedWritable()
+        {
+            JsonSerializationException exception = ExceptionAssert.Throws<JsonSerializationException>(() =>
+                JsonConvert.DeserializeObject<GetOnlyPropertyClass>(@"{""GetOnlyProperty"":""new value""}", new JsonSerializerSettings
+                {
+                    ContractResolver = new OverridePropertyAccessContractResolver()
+                }));
+
+            Assert.AreEqual(typeof(ArgumentException), exception.InnerException?.GetType());
+            Assert.IsTrue(exception.InnerException.Message.StartsWith(
+                "Property 'GetOnlyProperty' on 'Newtonsoft.Json.Tests.TestObjects.GetOnlyPropertyClass' does not have a setter.",
+                StringComparison.Ordinal));
+        }
+
+        [Test]
+        public void SerializeSetterOnlyPropertyMarkedReadable()
+        {
+            JsonSerializationException exception = ExceptionAssert.Throws<JsonSerializationException>(() =>
+                JsonConvert.SerializeObject(new SetOnlyPropertyClass(), new JsonSerializerSettings
+                {
+                    ContractResolver = new OverridePropertyAccessContractResolver()
+                }));
+
+            Assert.AreEqual(typeof(ArgumentException), exception.InnerException?.GetType());
+            Assert.IsTrue(exception.InnerException.Message.StartsWith(
+                $"Property 'SetOnlyProperty' on '{typeof(SetOnlyPropertyClass)}' does not have a getter.",
+                StringComparison.Ordinal));
+        }
+
+        private sealed class SetOnlyPropertyClass
+        {
+            public string SetOnlyProperty
+            {
+                set { }
+            }
+        }
+
+        private sealed class OverridePropertyAccessContractResolver : DefaultContractResolver
+        {
+            protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization memberSerialization)
+            {
+                JsonProperty property = base.CreateProperty(member, memberSerialization);
+                if (member.Name == nameof(GetOnlyPropertyClass.GetOnlyProperty))
+                {
+                    property.Writable = true;
+                }
+                else if (member.Name == nameof(SetOnlyPropertyClass.SetOnlyProperty))
+                {
+                    property.Readable = true;
+                }
+
+                return property;
+            }
+        }
+#endif
+
         [Test]
         public void AbstractTestClass()
         {
@@ -794,6 +852,32 @@ namespace Newtonsoft.Json.Tests.Serialization
             var property5 = contract.Properties["Prop5"];
             Assert.AreEqual(null, property5.GetIsSpecified);
             Assert.AreEqual(null, property5.SetIsSpecified);
+        }
+
+        [Test]
+        public void SetterOnlyIsSpecifiedMember()
+        {
+            var value = new ClassWithSetterOnlyIsSpecified { Value = 1 };
+            const string json = @"{""Value"":1}";
+
+            Assert.AreEqual(json, JsonConvert.SerializeObject(value));
+
+            var deserialized = JsonConvert.DeserializeObject<ClassWithSetterOnlyIsSpecified>(json);
+            Assert.AreEqual(1, deserialized.Value);
+            Assert.IsTrue(deserialized.WasValueSpecified);
+        }
+
+        public class ClassWithSetterOnlyIsSpecified
+        {
+            public int Value { get; set; }
+
+            public bool ValueSpecified
+            {
+                set { WasValueSpecified = value; }
+            }
+
+            [JsonIgnore]
+            public bool WasValueSpecified { get; private set; }
         }
 
         [Test]

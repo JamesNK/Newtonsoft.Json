@@ -309,7 +309,7 @@ namespace Newtonsoft.Json.Utilities
             MethodInfo? getMethod = propertyInfo.GetGetMethod(true);
             if (getMethod == null)
             {
-                throw new ArgumentException("Property '{0}' does not have a getter.".FormatWith(CultureInfo.InvariantCulture, propertyInfo.Name));
+                throw new ArgumentException("Property '{0}' on '{1}' does not have a getter.".FormatWith(CultureInfo.InvariantCulture, propertyInfo.Name, propertyInfo.DeclaringType), nameof(propertyInfo));
             }
 
             if (!getMethod.IsStatic)
