@@ -155,6 +155,9 @@ namespace Newtonsoft.Json.Serialization
         /// <summary>
         /// Gets or sets a value indicating whether to ignore IsSpecified members when serializing and deserializing types.
         /// </summary>
+        /// <remarks>
+        /// When not ignored, readable IsSpecified members control serialization, and writable IsSpecified members are set during deserialization.
+        /// </remarks>
         /// <value>
         ///     <c>true</c> if the IsSpecified members will be ignored when serializing and deserializing types; otherwise, <c>false</c>.
         /// </value>
@@ -1697,9 +1700,11 @@ namespace Newtonsoft.Json.Serialization
                 return;
             }
 
-            Func<object, object> specifiedPropertyGet = JsonTypeReflector.ReflectionDelegateFactory.CreateGet<object>(specifiedMember)!;
-
-            property.GetIsSpecified = o => (bool)specifiedPropertyGet(o);
+            if (ReflectionUtils.CanReadMemberValue(specifiedMember, true))
+            {
+                Func<object, object> specifiedPropertyGet = JsonTypeReflector.ReflectionDelegateFactory.CreateGet<object>(specifiedMember)!;
+                property.GetIsSpecified = o => (bool)specifiedPropertyGet(o);
+            }
 
             if (ReflectionUtils.CanSetMemberValue(specifiedMember, allowNonPublicAccess, false))
             {
