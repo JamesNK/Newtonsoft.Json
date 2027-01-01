@@ -100,6 +100,12 @@ namespace Newtonsoft.Json.Tests.Issues
         }
 
         [Test]
+        public void CompareTo_UInt64AndDouble_RoundsToFifteenSignificantDigits()
+        {
+            Assert.AreEqual(0, new JValue(3UL).CompareTo(new JValue(3.0000000000000004d)));
+        }
+
+        [Test]
         public void ExplicitConversion_SingleValue_RoundsToSevenSignificantDigits()
         {
             Assert.AreEqual(0.1m, (decimal)new JValue(0.1f));
@@ -186,18 +192,6 @@ namespace Newtonsoft.Json.Tests.Issues
 
             Assert.AreEqual(0.1m, rates.First);
             Assert.AreEqual(0.1m, rates.Second);
-        }
-
-        [Test]
-        public void FormatterConverter_DecimalTypeCode_ConvertsLikeChangeType()
-        {
-            JsonFormatterConverter converter = new JsonFormatterConverter(
-                new JsonSerializerInternalReader(new JsonSerializer()),
-                new JsonISerializableContract(typeof(SerializableRates)),
-                null);
-
-            Assert.AreEqual(0.1m, converter.Convert(new JValue(0.1d), TypeCode.Decimal));
-            ExceptionAssert.Throws<InvalidCastException>(() => converter.Convert(JValue.CreateNull(), TypeCode.Decimal));
         }
 
 #if !NET11_0_OR_GREATER

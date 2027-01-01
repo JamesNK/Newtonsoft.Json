@@ -580,7 +580,7 @@ namespace Newtonsoft.Json.Utilities
             }
 
             decimal result = new decimal((int)mantissa, (int)(mantissa >> 32), 0, value < 0, (byte)Math.Max(scale, 0));
-            return scale >= 0 ? result : result / new decimal(1, 0, 0, false, (byte)-scale);
+            return scale >= 0 ? result : result * (decimal)DoublePowersOf10[-scale];
         }
 
 #region TryConvert
