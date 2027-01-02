@@ -2091,12 +2091,14 @@ namespace Newtonsoft.Json.Converters
                 switch (reader.TokenType)
                 {
                     case JsonToken.PropertyName:
-                        if (currentNode.NodeType == XmlNodeType.Document && document.DocumentElement != null)
+                        string propertyName = reader.Value!.ToString()!;
+
+                        if (currentNode.NodeType == XmlNodeType.Document && document.DocumentElement != null
+                            && (EncodeSpecialCharacters || (propertyName != WhitespaceName && propertyName != SignificantWhitespaceName)))
                         {
                             throw JsonSerializationException.Create(reader, "JSON root object has multiple properties. The root object must have a single property in order to create a valid XML document. Consider specifying a DeserializeRootElementName.");
                         }
 
-                        string propertyName = reader.Value!.ToString()!;
                         reader.ReadAndAssert();
 
                         if (reader.TokenType == JsonToken.StartArray)

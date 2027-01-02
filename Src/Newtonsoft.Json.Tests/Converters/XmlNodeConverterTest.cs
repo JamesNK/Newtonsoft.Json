@@ -1404,6 +1404,24 @@ namespace Newtonsoft.Json.Tests.Converters
         }
 
         [Test]
+        public void DeserializeXmlNode_TrailingWhitespace()
+        {
+            XmlDocument doc = JsonConvert.DeserializeXmlNode(@"{""root"":null,""#whitespace"":""\n""}");
+
+            Assert.AreEqual("<root />\n", doc.OuterXml);
+            Assert.AreEqual(XmlNodeType.Whitespace, doc.LastChild!.NodeType);
+        }
+
+        [Test]
+        public void DeserializeXmlNode_TrailingSignificantWhitespace()
+        {
+            XmlDocument doc = JsonConvert.DeserializeXmlNode(@"{""root"":null,""#significant-whitespace"":"" ""}");
+
+            Assert.AreEqual("<root /> ", doc.OuterXml);
+            Assert.AreEqual(XmlNodeType.SignificantWhitespace, doc.LastChild!.NodeType);
+        }
+
+        [Test]
         public void JavaScriptConstructor()
         {
             string jsonText = @"{root:{r:new Date(34343, 55)}}";
