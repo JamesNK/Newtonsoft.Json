@@ -690,6 +690,31 @@ namespace Newtonsoft.Json
             }
         }
 
+        internal float? ReadSingleString(string? s)
+        {
+            if (StringUtils.IsNullOrEmpty(s))
+            {
+                SetToken(JsonToken.Null, null, false);
+                return null;
+            }
+
+            if (float.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, Culture, out float f))
+            {
+                SetToken(JsonToken.Float, f, false);
+                return f;
+            }
+            else
+            {
+                SetToken(JsonToken.String, s, false);
+                throw JsonReaderException.Create(this, "Could not convert string to single: {0}.".FormatWith(CultureInfo.InvariantCulture, s));
+            }
+        }
+
+        internal virtual float? ReadAsSingle()
+        {
+            return (float?)ReadAsDouble();
+        }
+
         /// <summary>
         /// Reads the next JSON token from the source as a <see cref="Nullable{T}"/> of <see cref="Boolean"/>.
         /// </summary>
@@ -1230,6 +1255,9 @@ namespace Newtonsoft.Json
                     break;
                 case ReadType.ReadAsDouble:
                     ReadAsDouble();
+                    break;
+                case ReadType.ReadAsSingle:
+                    ReadAsSingle();
                     break;
                 case ReadType.ReadAsBytes:
                     ReadAsBytes();

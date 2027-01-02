@@ -426,6 +426,14 @@ namespace Newtonsoft.Json
             return d;
         }
 
+        internal override float? ReadAsSingle()
+        {
+            float? f = _reader.ReadAsSingle();
+
+            ValidateCurrentToken();
+            return f;
+        }
+
         /// <summary>
         /// Reads the next JSON token from the underlying <see cref="JsonReader"/> as a <see cref="Nullable{T}"/> of <see cref="Boolean"/>.
         /// </summary>
