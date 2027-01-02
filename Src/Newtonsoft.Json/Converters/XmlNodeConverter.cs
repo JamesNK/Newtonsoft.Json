@@ -1251,6 +1251,13 @@ namespace Newtonsoft.Json.Converters
             {
                 SerializeNode(writer, groupedNodes[0], manager, writePropertyName);
             }
+            else if (writePropertyName && elementNames == CommentName && groupedNodes.TrueForAll(node => node.NodeType == XmlNodeType.Comment))
+            {
+                foreach (IXmlNode comment in groupedNodes)
+                {
+                    SerializeNode(writer, comment, manager, true);
+                }
+            }
             else
             {
                 if (writePropertyName)

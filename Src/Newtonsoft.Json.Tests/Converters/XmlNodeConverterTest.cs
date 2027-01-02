@@ -1750,6 +1750,18 @@ namespace Newtonsoft.Json.Tests.Converters
         }
 #endif
 
+#if !NET20
+        [Test]
+        public void SerializeConsecutiveComments()
+        {
+            XElement element = XElement.Parse("<bar><!-- comment1 --> <!-- comment2 --></bar>");
+
+            string json = JsonConvert.SerializeXNode(element);
+
+            Assert.AreEqual(@"{""bar"":{/* comment1 *//* comment2 */}}", json);
+        }
+#endif
+
 #if !PORTABLE || NETSTANDARD2_0 || NET6_0_OR_GREATER
         [Test]
         public void SerializeComment()
