@@ -677,7 +677,7 @@ namespace Newtonsoft.Json.Tests.Converters
         [Test]
         public void FloatParseHandlingDecimal()
         {
-            decimal d = (decimal)Math.PI + 1000000000m;
+            decimal d = 1000000003.14159265358979m;
             var x = new DecimalContainer { Number = d };
 
             var json = JsonConvert.SerializeObject(x, Formatting.Indented);

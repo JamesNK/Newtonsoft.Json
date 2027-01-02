@@ -57,7 +57,7 @@ namespace Newtonsoft.Json.Serialization
             ValidationUtils.ArgumentNotNull(value, nameof(value));
 
             JValue v = (JValue)value;
-            return (T)System.Convert.ChangeType(v.Value, typeof(T), CultureInfo.InvariantCulture)!;
+            return (T)ConvertUtils.ChangeType(v.Value, typeof(T), CultureInfo.InvariantCulture)!;
         }
 
         public object Convert(object value, Type type)

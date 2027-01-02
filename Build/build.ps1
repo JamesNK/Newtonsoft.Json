@@ -17,8 +17,8 @@ properties {
   $treatWarningsAsErrors = $false
   $workingName = if ($workingName) {$workingName} else {"Working"}
   $assemblyVersion = if ($assemblyVersion) {$assemblyVersion} else {$majorVersion + '.0.0'}
-  $netCliChannel = "LTS"
-  $netCliVersion = "10.0.300"
+  $netCliChannel = "STS"
+  $netCliVersion = "11.0.101"
   $nugetUrl = "https://dist.nuget.org/win-x86-commandline/latest/nuget.exe"
   $ensureNetCliSdk = $true
 
@@ -36,11 +36,11 @@ properties {
   $nunitConsolePath = "$buildDir\Temp\NUnit.ConsoleRunner.$nunitConsoleVersion"
 
   $builds = @(
-    @{Framework = "net10.0"; TestsFunction = "NetCliTests"; Enabled=$true},
-    @{Framework = "net8.0"; TestsFunction = "NetCliTests"; Enabled=$true},
+    @{Framework = "net10.0"; TestsFunction = "NetCliTests"; TestFramework = "net11.0"; Enabled=$true},
+    @{Framework = "net8.0"; TestsFunction = "NetCliTests"; TestFramework = "net10.0"; TestLibraryFramework = "net8.0"; Enabled=$true},
     @{Framework = "net6.0"; TestsFunction = "NetCliTests"; TestFramework = "net10.0"; TestLibraryFramework = "net6.0"; Enabled=$true},
-    @{Framework = "netstandard2.0"; TestsFunction = "NetCliTests"; TestFramework = "net8.0"; TestLibraryFramework = "netstandard2.0"; Enabled=$true},
-    @{Framework = "net45"; TestsFunction = "NUnitTests"; TestFramework = "net46"; NUnitFramework="net-4.0"; Enabled=$true},
+    @{Framework = "netstandard2.0"; TestsFunction = "NetCliTests"; TestFramework = "net11.0"; TestLibraryFramework = "netstandard2.0"; Enabled=$true},
+    @{Framework = "net45"; TestsFunction = "NUnitTests"; TestFramework = "net48"; NUnitFramework="net-4.0"; Enabled=$true},
     @{Framework = "net40"; TestsFunction = "NUnitTests"; NUnitFramework="net-4.0"; Enabled=$true},
     @{Framework = "net35"; TestsFunction = "NUnitTests"; NUnitFramework="net-2.0"; Enabled=$true},
     @{Framework = "net20"; TestsFunction = "NUnitTests"; NUnitFramework="net-2.0"; Enabled=$true}

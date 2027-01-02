@@ -300,7 +300,7 @@ namespace Newtonsoft.Json.Linq
                     return (U?)converted;
                 }
 #endif
-                return (U?)System.Convert.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
+                return (U?)ConvertUtils.ChangeType(value.Value, targetType, CultureInfo.InvariantCulture);
             }
         }
 

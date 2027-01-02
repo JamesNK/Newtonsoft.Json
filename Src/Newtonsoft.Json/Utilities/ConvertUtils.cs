@@ -489,13 +489,99 @@ namespace Newtonsoft.Json.Utilities
 
                 value = targetType == typeof(BigInteger) ? new BigInteger((float)source)
                     : targetType == typeof(string) ? source.ToString(null, culture)
-                    : System.Convert.ChangeType((float)source, targetType, culture);
+                    : ChangeType((float)source, targetType, culture);
                 return true;
             }
             value = null;
             return false;
         }
 #endif
+
+        // .NET 11 converts double and float to decimal exactly (0.1 becomes 0.1000000000000000055511151231).
+        // Earlier runtimes round to 15 and 7 significant digits.
+        private static readonly bool ExactFloatToDecimal = System.Convert.ToDecimal(0.1d) != 0.1m;
+
+        private static readonly double[] DoublePowersOf10 =
+        {
+            1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19,
+            1e20, 1e21, 1e22, 1e23, 1e24, 1e25, 1e26, 1e27, 1e28
+        };
+
+        public static object? ChangeType(object? value, Type targetType, IFormatProvider provider)
+        {
+            return targetType == typeof(decimal) && (value is double || value is float)
+                ? ToDecimal(value, provider)
+                : System.Convert.ChangeType(value, targetType, provider);
+        }
+
+        public static decimal ToDecimal(object? value, IFormatProvider provider)
+        {
+            if (ExactFloatToDecimal)
+            {
+                if (value is double d)
+                {
+                    return ToRoundedDecimal(d, 15);
+                }
+                if (value is float f)
+                {
+                    return ToRoundedDecimal(f, 7);
+                }
+            }
+
+            return System.Convert.ToDecimal(value, provider);
+        }
+
+        public static decimal ToDecimal(double value)
+        {
+            return ExactFloatToDecimal ? ToRoundedDecimal(value, 15) : System.Convert.ToDecimal(value);
+        }
+
+        // Matches the conversion in .NET 10 and earlier, including its rounding and scale.
+        // Based on VarDecFromR8 (double) and VarDecFromR4 (float) in https://github.com/dotnet/runtime/blob/v10.0.0/src/libraries/System.Private.CoreLib/src/System/Decimal.DecCalc.cs
+        internal static decimal ToRoundedDecimal(double value, int precision)
+        {
+            const int maxScale = 28;
+
+            double d = Math.Abs(value);
+            int exponent = (int)(BitConverter.DoubleToInt64Bits(d) >> 52) - 1022;
+            if (exponent < -94)
+            {
+                return 0m;
+            }
+            if (exponent > 96)
+            {
+                // Out of range, NaN or infinity. Throws OverflowException.
+                return System.Convert.ToDecimal(value);
+            }
+
+            // Scale to an integer with the required number of digits. 19728 / 2^16 approximates log10(2).
+            int scale = Math.Min(precision - 1 - ((exponent * 19728) >> 16), maxScale);
+            if (scale == -1 && d < DoublePowersOf10[precision])
+            {
+                scale = 0;
+            }
+            d = scale >= 0 ? d * DoublePowersOf10[scale] : d / DoublePowersOf10[-scale];
+            if (d < DoublePowersOf10[precision - 1] && scale < maxScale)
+            {
+                d *= 10;
+                scale++;
+            }
+
+            long mantissa = (long)Math.Round(d);
+            if (mantissa == 0)
+            {
+                return 0m;
+            }
+
+            for (int i = Math.Min(scale, precision - 1); i > 0 && mantissa % 10 == 0; i--)
+            {
+                mantissa /= 10;
+                scale--;
+            }
+
+            decimal result = new decimal((int)mantissa, (int)(mantissa >> 32), 0, value < 0, (byte)Math.Max(scale, 0));
+            return scale >= 0 ? result : result * (decimal)DoublePowersOf10[-scale];
+        }
 
 #region TryConvert
         internal enum ConvertResult
@@ -592,7 +678,7 @@ namespace Newtonsoft.Json.Utilities
                     }
                 }
 
-                value = System.Convert.ChangeType(initialValue, targetType, culture);
+                value = ChangeType(initialValue, targetType, culture);
                 return ConvertResult.Success;
             }
 
