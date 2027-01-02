@@ -134,7 +134,8 @@ namespace Newtonsoft.Json.Serialization
         public Func<string, string>? ExtensionDataNameResolver { get; set; }
 
         internal bool ExtensionDataIsJToken;
-        private bool? _hasRequiredOrDefaultValueProperties;
+        private bool _hasRequiredOrDefaultValueProperties;
+        private volatile bool _requiredOrDefaultValuePropertiesChecked;
         private ObjectConstructor<object>? _overrideCreator;
         private ObjectConstructor<object>? _parameterizedCreator;
         private JsonPropertyCollection? _creatorParameters;
@@ -144,10 +145,8 @@ namespace Newtonsoft.Json.Serialization
         {
             get
             {
-                if (_hasRequiredOrDefaultValueProperties == null)
+                if (!_requiredOrDefaultValuePropertiesChecked)
                 {
-                    _hasRequiredOrDefaultValueProperties = false;
-
                     if (ItemRequired.GetValueOrDefault(Required.Default) != Required.Default)
                     {
                         _hasRequiredOrDefaultValueProperties = true;
@@ -163,9 +162,12 @@ namespace Newtonsoft.Json.Serialization
                             }
                         }
                     }
+
+                    // Publish the result only after the scan so concurrent readers cannot see a temporary false.
+                    _requiredOrDefaultValuePropertiesChecked = true;
                 }
 
-                return _hasRequiredOrDefaultValueProperties.GetValueOrDefault();
+                return _hasRequiredOrDefaultValueProperties;
             }
         }
 

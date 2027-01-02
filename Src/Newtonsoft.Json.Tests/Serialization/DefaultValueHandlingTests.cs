@@ -31,6 +31,10 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 #endif
 using System.Text;
+#if !(NET20 || NET35)
+using System.Threading;
+using System.Threading.Tasks;
+#endif
 using Newtonsoft.Json.Serialization;
 using Newtonsoft.Json.Tests.TestObjects;
 #if DNXCORE50
@@ -88,6 +92,49 @@ namespace Newtonsoft.Json.Tests.Serialization
             DefaultValueWithConstructor myObject = JsonConvert.DeserializeObject<DefaultValueWithConstructor>("{}");
             Assert.AreEqual(DefaultValueWithConstructor.DefaultText, myObject.Text);
         }
+
+#if !(NET20 || NET35)
+        [Test]
+        public void PopulateDefaultValueWithSharedContractResolver()
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                DefaultContractResolver resolver = new DefaultContractResolver();
+                JsonObjectContract contract = (JsonObjectContract)resolver.ResolveContract(typeof(DefaultValueWithConstructor));
+
+                // Widen the window for concurrent first reads of the contract.
+                JsonProperty property = contract.Properties[0];
+                contract.Properties.Clear();
+                for (int i = 0; i < 8192; i++)
+                {
+                    contract.Properties.Add(new JsonProperty { PropertyName = "ignored" + i, Ignored = true });
+                }
+                contract.Properties.Add(property);
+
+                JsonSerializerSettings settings = new JsonSerializerSettings { ContractResolver = resolver };
+                using (Barrier start = new Barrier(2))
+                {
+                    Func<string> read = () =>
+                    {
+                        if (!start.SignalAndWait(TimeSpan.FromSeconds(30)))
+                        {
+                            Assert.Fail("Timed out waiting for both readers to start.");
+                        }
+                        return JsonConvert.DeserializeObject<DefaultValueWithConstructor>("{}", settings).Text;
+                    };
+
+                    Task<string> other = Task.Factory.StartNew(read, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+                    string text = read();
+                    if (!other.Wait(TimeSpan.FromSeconds(30)))
+                    {
+                        Assert.Fail("Timed out waiting for the second reader.");
+                    }
+                    Assert.AreEqual(DefaultValueWithConstructor.DefaultText, other.Result);
+                    Assert.AreEqual(DefaultValueWithConstructor.DefaultText, text);
+                }
+            }
+        }
+#endif
 
         private class DefaultValueWithUnmatchedConstructorParameter
         {
