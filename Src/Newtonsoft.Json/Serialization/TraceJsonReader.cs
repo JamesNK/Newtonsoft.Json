@@ -96,6 +96,13 @@ namespace Newtonsoft.Json.Serialization
             return value;
         }
 
+        public override float? ReadAsSingle()
+        {
+            float? value = _innerReader.ReadAsSingle();
+            WriteCurrentToken();
+            return value;
+        }
+
         public override bool? ReadAsBoolean()
         {
             bool? value = _innerReader.ReadAsBoolean();
